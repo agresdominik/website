@@ -5,7 +5,7 @@ See it live at: [agres.online](https://agres.online)
 
 ## Stack
 
-- Hugo v0.152.2 on linux/amd64 (Works only with new template system, e.g. v0.146.0 and above)
+- Hugo v0.168.0 on linux/amd64 (Works only with new template system, e.g. v0.146.0 and above)
 - No themes
 - Inter typeface
 - Custom CSS
