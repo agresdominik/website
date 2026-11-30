@@ -33,16 +33,19 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: site
-          path: ${{ runner.temp }}/site
+          path: site
 
       # Ship the built files to a staging dir on the VPS, same user/key from CI secrets.
+      # Relative source: drone-scp tars it as "site/...", so the files land in
+      # /tmp/agres-deploy-<run_id>/site/ on the VPS (an absolute source would keep
+      # its full path inside the tar and nest the tree).
       - uses: appleboy/scp-action@v1
         with:
           host: ${{ secrets.VPS_HOST }}
           username: agres
           key: ${{ secrets.VPS_SSH_KEY }}
           port: 22
-          source: "${{ runner.temp }}/site"
+          source: "site"
           target: "/tmp/agres-deploy-${{ github.run_id }}"
 
       # Install the shipped files into the web root, same path and permissions as before.
@@ -55,8 +58,13 @@ jobs:
           script: |
             set -e
 
+            STAGE="/tmp/agres-deploy-${{ github.run_id }}"
+
+            # Fail loudly before --delete if the staging layout is not what we expect
+            test -f "$STAGE/site/index.html"
+
             # Copy the shipped static site to the web root
-            sudo rsync -av --delete --no-group --no-owner "/tmp/agres-deploy-${{ github.run_id }}/" /var/www/html/
+            sudo rsync -av --delete --no-group --no-owner --chmod=D755,F644 "$STAGE/site/" /var/www/html/
 
             # Fix permissions
             sudo chown -R www-data:www-data /var/www/html
@@ -65,4 +73,4 @@ jobs:
             sudo systemctl reload nginx
 
             # Clean
-            rm -rf "/tmp/agres-deploy-${{ github.run_id }}"
+            rm -rf "$STAGE"
