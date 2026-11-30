@@ -32,9 +32,9 @@ Bitte beachten Sie: Die Datenübertragung im Internet (z. B. bei der Kommunikati
 
 ## Verantwortlich
 Dominik Agreš \
-Steigerwaldstraße 30 \
-74172 Neckarsulm \
 contact@agres.online
+
+Die Anschrift des Verantwortlichen finden Sie im [Impressum](/impressum/).
 
 ## Speicherdauer
 
