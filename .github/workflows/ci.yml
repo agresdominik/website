@@ -35,42 +35,30 @@ jobs:
           name: site
           path: site
 
-      # Ship the built files to a staging dir on the VPS, same user/key from CI secrets.
-      # Relative source: drone-scp tars it as "site/...", so the files land in
-      # /tmp/agres-deploy-<run_id>/site/ on the VPS (an absolute source would keep
-      # its full path inside the tar and nest the tree).
-      - uses: appleboy/scp-action@v1
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: agres
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: 22
-          source: "site"
-          target: "/tmp/agres-deploy-${{ github.run_id }}"
+      # Native OpenSSH instead of the appleboy actions: their Go ssh library cannot
+      # parse ssh-mldsa44-ed25519 keys, the runner's OpenSSH can (needs >= 10.6).
+      - run: ssh -V
 
-      # Install the shipped files into the web root, same path and permissions as before.
-      - uses: appleboy/ssh-action@v1.2.5
-        with:
-          host: ${{ secrets.VPS_HOST }}
-          username: agres
-          key: ${{ secrets.VPS_SSH_KEY }}
-          port: 22
-          script: |
-            set -e
+      - name: Deploy site to VPS
+        env:
+          VPS_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh && chmod 700 ~/.ssh
+          printf '%s\n' "$VPS_KEY" > ~/.ssh/vps_key && chmod 600 ~/.ssh/vps_key
+          SSH="ssh -i $HOME/.ssh/vps_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 
-            STAGE="/tmp/agres-deploy-${{ github.run_id }}"
+          # Stage on disk (/var/tmp, not the RAM-backed /tmp) as agres.
+          STAGE="/var/tmp/agres-deploy-${{ github.run_id }}"
+          $SSH "agres@$VPS_HOST" "mkdir -p $STAGE/site"
+          rsync -av --delete --no-group --no-owner -e "$SSH" site/ "agres@$VPS_HOST:$STAGE/site/"
 
-            # Fail loudly before --delete if the staging layout is not what we expect
-            test -f "$STAGE/site/index.html"
-
-            # Copy the shipped static site to the web root
-            sudo rsync -av --delete --no-group --no-owner --chmod=D755,F644 "$STAGE/site/" /var/www/html/
-
-            # Fix permissions
-            sudo chown -R www-data:www-data /var/www/html
-
-            # Reload Nginx
-            sudo systemctl reload nginx
-
-            # Clean
-            rm -rf "$STAGE"
+          # Install into the web root. agres is in the www-data group and /var/www/html
+          # is group-writable, so no sudo/chown/reload: files land world-readable
+          # (--chmod) and nginx serves content changes without a reload.
+          $SSH "agres@$VPS_HOST" "set -e;
+            id -nG | grep -qw www-data;
+            test -f $STAGE/site/index.html;
+            rsync -av --delete --no-group --no-owner --chmod=D755,F644 $STAGE/site/ /var/www/html/;
+            rm -rf $STAGE"
