@@ -35,9 +35,8 @@ jobs:
           name: site
           path: site
 
-      # Native OpenSSH instead of the appleboy actions: their Go ssh library cannot
-      # parse ssh-mldsa44-ed25519 keys, the runner's OpenSSH can (needs >= 10.6).
-      - run: ssh -V
+      # Native ssh/rsync instead of the appleboy actions (Go's ssh library could not
+      # parse the old mldsa44 key); www-deploy needs no sudo (www-data group write).
 
       - name: Deploy site to VPS
         env:
@@ -49,15 +48,15 @@ jobs:
           printf '%s\n' "$VPS_KEY" > ~/.ssh/vps_key && chmod 600 ~/.ssh/vps_key
           SSH="ssh -i $HOME/.ssh/vps_key -o IdentitiesOnly=yes -o StrictHostKeyChecking=accept-new"
 
-          # Stage on disk (/var/tmp, not the RAM-backed /tmp) as agres.
-          STAGE="/var/tmp/agres-deploy-${{ github.run_id }}"
-          $SSH "agres@$VPS_HOST" "mkdir -p $STAGE/site"
-          rsync -av --delete --no-group --no-owner -e "$SSH" site/ "agres@$VPS_HOST:$STAGE/site/"
+          # Stage on disk (/var/tmp, not the RAM-backed /tmp) as www-deploy.
+          STAGE="/var/tmp/www-deploy-${{ github.run_id }}"
+          $SSH "www-deploy@$VPS_HOST" "mkdir -p $STAGE/site"
+          rsync -av --delete --no-group --no-owner -e "$SSH" site/ "www-deploy@$VPS_HOST:$STAGE/site/"
 
-          # Install into the web root. agres is in the www-data group and /var/www/html
-          # is group-writable, so no sudo/chown/reload: files land world-readable
+          # Install into the web root. www-deploy's primary group is www-data and
+          # /var/www/html is group-writable, so no sudo/chown/reload: files land
           # (--chmod) and nginx serves content changes without a reload.
-          $SSH "agres@$VPS_HOST" "set -e;
+          $SSH "www-deploy@$VPS_HOST" "set -e;
             id -nG | grep -qw www-data;
             test -f $STAGE/site/index.html;
             rsync -av --delete --no-group --no-owner --chmod=D755,F644 $STAGE/site/ /var/www/html/;
