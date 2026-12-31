@@ -53,11 +53,11 @@ jobs:
           $SSH "www-deploy@$VPS_HOST" "mkdir -p $STAGE/site"
           rsync -av --delete --no-group --no-owner -e "$SSH" site/ "www-deploy@$VPS_HOST:$STAGE/site/"
 
-          # Install into the web root. www-deploy's primary group is www-data and
-          # /var/www/html is group-writable, so no sudo/chown/reload: files land
-          # (--chmod) and nginx serves content changes without a reload.
+          # Install into the web root: www-deploy's group (www-data) can write it but
+          # doesn't own it, so no -a/-p/-t/--chmod (attr-sets on the root dir EPERM);
+          # default umask perms are world-readable and nginx needs no reload.
           $SSH "www-deploy@$VPS_HOST" "set -e;
             id -nG | grep -qw www-data;
             test -f $STAGE/site/index.html;
-            rsync -av --delete --omit-dir-times --no-group --no-owner --chmod=D755,F644 $STAGE/site/ /var/www/html/;
+            rsync -rv --delete $STAGE/site/ /var/www/html/;
             rm -rf $STAGE"
