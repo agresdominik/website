@@ -10,20 +10,6 @@ See it live at: [agres.online](https://agres.online)
 - Inter typeface
 - Custom CSS
 
-## Local Development
-
-To run locally:
-```bash 
-make serve
-```
-
-To build:
-```bash 
-make build
-```
-
-For Hugo documentation see [https://gohugo.io/documentation/](https://gohugo.io/documentation/)
-
 ## Author & Licence
 
 Dominik Agreš
